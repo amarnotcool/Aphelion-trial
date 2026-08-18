@@ -281,6 +281,33 @@
       transform: scale(1.1);
     }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sheet-toggle {
+      display: none;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: transform 0.3s ease, background 0.2s ease;
+    }
+
+    .sheet-toggle span {
+      display: block;
+      line-height: 1;
+      font-size: 0.8rem;
+      transition: transform 0.3s ease;
+    }
+
     .planet-summary {
       font-size: 0.88rem;
       line-height: 1.5;
@@ -589,6 +616,25 @@
         max-height: 52dvh;
         padding: 18px;
       }
+      .sheet-toggle { display: inline-flex; }
+      .info-card-container.collapsed {
+        max-height: none;
+      }
+      .info-card-container.collapsed .info-card {
+        max-height: none;
+        overflow: hidden;
+        padding-bottom: 14px;
+      }
+      .info-card-container.collapsed .info-card > *:not(.info-card-header) {
+        display: none;
+      }
+      .info-card-container.collapsed .info-card-header {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+      .info-card-container.collapsed .sheet-toggle span {
+        transform: rotate(180deg);
+      }
       .bottom-bar {
         padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
         flex-direction: column-reverse;
@@ -674,6 +720,9 @@
       }
       .info-card-container.visible { transform: translateX(0); }
       .info-card { max-height: calc(100dvh - 24px); padding: 14px; }
+      .sheet-toggle { display: none; }
+      .info-card-container.collapsed .info-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
+      .info-card-container.collapsed .info-card > *:not(.info-card-header) { display: revert; }
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
@@ -760,9 +809,14 @@
             <div class="planet-badge" id="info-type">Terrestrial Planet</div>
             <h2 class="planet-title" id="info-name">Earth</h2>
           </div>
-          <button class="close-btn" id="close-drawer" aria-label="Close details" title="Close (Esc)">
-            ✕
-          </button>
+          <div class="header-actions">
+            <button class="sheet-toggle" id="sheet-toggle" aria-label="Expand details" aria-expanded="false" aria-controls="info-drawer">
+              <span>▲</span>
+            </button>
+            <button class="close-btn" id="close-drawer" aria-label="Close details" title="Close (Esc)">
+              ✕
+            </button>
+          </div>
         </div>
 
         <p class="planet-summary" id="info-summary">
@@ -1658,7 +1712,39 @@
       infoFact.textContent = data.fact;
 
       infoDrawer.classList.add('visible');
+      if (isSheetLayout()) setSheetCollapsed(true);
+      else infoDrawer.classList.remove('collapsed');
     }
+
+    // On phone/tablet portrait the panel is a bottom sheet: keep it collapsed to a
+    // header peek by default so it never covers the planet being viewed.
+    const sheetToggle = document.getElementById('sheet-toggle');
+    const sheetLayoutQuery = window.matchMedia('(max-width: 900px) and (min-height: 501px)');
+
+    function isSheetLayout() {
+      return sheetLayoutQuery.matches;
+    }
+
+    function setSheetCollapsed(collapsed) {
+      infoDrawer.classList.toggle('collapsed', collapsed);
+      sheetToggle.setAttribute('aria-expanded', String(!collapsed));
+      sheetToggle.setAttribute('aria-label', collapsed ? 'Expand details' : 'Collapse details');
+    }
+
+    sheetToggle.addEventListener('click', () => {
+      setSheetCollapsed(!infoDrawer.classList.contains('collapsed'));
+    });
+
+    // Tapping the header itself expands the collapsed sheet.
+    document.querySelector('.info-card-header').addEventListener('click', (e) => {
+      if (e.target.closest('#close-drawer') || e.target.closest('#sheet-toggle')) return;
+      if (isSheetLayout() && infoDrawer.classList.contains('collapsed')) setSheetCollapsed(false);
+    });
+
+    sheetLayoutQuery.addEventListener('change', () => {
+      if (!isSheetLayout()) infoDrawer.classList.remove('collapsed');
+      else setSheetCollapsed(true);
+    });
 
     function updateActiveDock(targetName) {
       document.querySelectorAll('.dock-pill').forEach(pill => {
